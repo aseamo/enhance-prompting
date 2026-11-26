@@ -21,6 +21,6 @@ If you prefer Cursor-native `.mdc` rules:
 
 ## Cursor Workflow Tips
 
-- **Start fresh Composer threads often**: When `.agents/memory/STATE.md` is enabled for a project, start a new Composer tab after each feature slice instead of dragging a 30-turn thread.
+- **Start fresh Composer threads between unrelated tasks**: Avoid dragging 30 turns of stale file snapshots and logs into a new feature.
 - **Pass `@Files` selectively**: Use `@` on the target file or symbol rather than `@Codebase` / `@Folder` on every follow-up prompt so the agent uses targeted grep + line-range reads.
 - **Ask for diffs, not full re-writes**: The protocol's BLUF + link delivery keeps Composer responses crisp; say *"show full code"* anytime you want inline copy-pasteable blocks.

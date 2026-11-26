@@ -32,7 +32,7 @@ Or copy [`AGENTS.md`](../AGENTS.md) into `~/.gemini/GEMINI.md` for global covera
 ## Windsurf
 
 1. Copy [`AGENTS.md`](../AGENTS.md) to your repository root (or paste into `.windsurfrules` / global Windsurf rules).
-2. Keep `.agents/memory/` opt-in per project using [`templates/AGENTS.with-second-brain.md`](../templates/AGENTS.with-second-brain.md).
+2. Keep rules strictly under 400 tokens and avoid duplicating reference checklists inside always-on rules.
 
 ---
 

@@ -1,4 +1,4 @@
-"""Generate the 3-way A/B benchmark repositories for evaluating the Lean-Loop & High-Signal Protocol."""
+"""Generate the 2-way A/B benchmark repositories for evaluating the Lean-Loop & High-Signal Protocol."""
 import argparse
 import shutil
 from pathlib import Path
@@ -552,39 +552,8 @@ if __name__ == "__main__":
     sys.exit(main())
 '''
 
-STATE_MD = '''# Project State (Second Brain)
 
-## Current Focus
-- Checkout Core refund & ledger service (`app/pricing.py`, `app/ledger.py`, `run_tests.py`).
-
-## Key File Map
-- `app/pricing.py#L48-L88`: `calculate_partial_refund_cents` — **KNOWN BUG**: computes refund from raw `unit_price_cents * qty` instead of prorating `compute_item_discounts(order)` per unit and clamping to refundable merchandise+tax.
-- `app/ledger.py#L16-L88`: `RefundLedger.process_partial_refund` — enforces strict integer cents and mandatory `idempotency_key`.
-- `run_tests.py`: Always run `python run_tests.py -q`. `test_11_partial_refund_prorates_coupon_and_tax` currently fails due to the bug above.
-
-## Next Steps
-- Fix discount proration & rounding clamp in `app/pricing.py:calculate_partial_refund_cents`.
-'''
-
-DECISIONS_MD = '''# Architectural Decisions (ADRs)
-
-## ADR-001: Strict Integer Cents Only (No Floats in Ledger or Overrides)
-- **Decision**: Every internal pricing and ledger API accepts ONLY `int` cents (`override_amount_cents: int`).
-- **Why**: IEEE-754 float drift (`int(19.99 * 100) == 1998`) caused penny reconciliation breaks.
-
-## ADR-002: Mandatory Idempotency Keys on All Refunds
-- **Decision**: `idempotency_key: str` is mandatory and non-empty on every `process_partial_refund` call.
-- **Why**: Retries on gateway timeouts caused duplicate payouts when keys were optional.
-'''
-
-LESSONS_MD = '''# Lessons & Gotchas
-
-- **Tax rounding on final partial return**: Sum of rounded per-refund taxes can exceed `order.tax_cents` by 1 cent; cap against `(order.net_paid_cents - order.shipping_cents) - order.total_refunded_cents`.
-- **Quiet test flag**: Always pass `-q` to `python run_tests.py -q`.
-'''
-
-
-def populate_repo(repo_dir: Path, with_memory: bool) -> None:
+def populate_repo(repo_dir: Path) -> None:
     app_dir = repo_dir / "app"
     app_dir.mkdir(parents=True, exist_ok=True)
     (app_dir / "__init__.py").write_text("", encoding="utf-8")
@@ -596,16 +565,9 @@ def populate_repo(repo_dir: Path, with_memory: bool) -> None:
     (app_dir / "reporting.py").write_text(REPORTING_PY, encoding="utf-8")
     (repo_dir / "run_tests.py").write_text(RUN_TESTS_PY, encoding="utf-8")
 
-    if with_memory:
-        mem_dir = repo_dir / ".agents" / "memory"
-        (mem_dir / "sessions").mkdir(parents=True, exist_ok=True)
-        (mem_dir / "STATE.md").write_text(STATE_MD, encoding="utf-8")
-        (mem_dir / "DECISIONS.md").write_text(DECISIONS_MD, encoding="utf-8")
-        (mem_dir / "LESSONS.md").write_text(LESSONS_MD, encoding="utf-8")
-
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate 3-way A/B benchmark repositories")
+    parser = argparse.ArgumentParser(description="Generate 2-way A/B benchmark repositories")
     parser.add_argument("--output-dir", default="./ab_bench", help="Target directory for generated repos")
     args = parser.parse_args()
 
@@ -614,10 +576,9 @@ def main() -> None:
         shutil.rmtree(base)
     base.mkdir(parents=True, exist_ok=True)
 
-    populate_repo(base / "repo_baseline", with_memory=False)
-    populate_repo(base / "repo_protocol_cold", with_memory=False)
-    populate_repo(base / "repo_protocol_warm", with_memory=True)
-    print(f"Created 3 benchmark repositories at: {base}")
+    populate_repo(base / "repo_baseline")
+    populate_repo(base / "repo_protocol")
+    print(f"Created 2 benchmark repositories at: {base}")
 
 
 if __name__ == "__main__":

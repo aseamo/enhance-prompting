@@ -1,5 +1,6 @@
 {
   "name": "enhance-prompting",
+  "description": "Stateless token-efficiency and high-signal execution protocol for AI coding agents — cuts credit burn by ~58% and output/thinking tokens by ~66% while enforcing safety and verification gates.",
   "author": {
     "name": "aseamo",
     "url": "https://github.com/aseamo"

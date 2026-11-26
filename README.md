@@ -1,32 +1,38 @@
 # `enhance-prompting`
 
-**Token-efficient, high-signal execution protocol and project memory architecture for AI coding agents.**
-
-`enhance-prompting` encodes the exact context-hygiene, batching, model-routing, verification, and pushback gates needed to cut AI coding credit burn by **58.3%**, shrink output/thinking tokens by **62.5%–66.3%**, and finish **2.6x faster**—without sacrificing code safety or regression test coverage.
+**Token-efficient, high-signal execution protocol for AI coding agents.**
 
 ```text
-  INTENT          INDEX           BATCH           ISOLATE          VERIFY          DELIVER
+  INTENT          LOCATE          BATCH           ISOLATE          VERIFY          DELIVER
  ┌───────┐      ┌───────┐       ┌────────┐       ┌────────┐       ┌───────┐       ┌────────┐
- │Clarify│ ───▶ │STATE +│ ────▶ │Parallel│ ────▶ │5+ Files│ ────▶ │Single │ ────▶ │ BLUF + │
- │& Gate │      │L1-L35 │       │Reads/&&│       │Subagent│       │-q Test│       │Links   │
+ │Clarify│ ───▶ │L1-L35 │ ────▶ │Parallel│ ────▶ │5+ Files│ ────▶ │Single │ ────▶ │ BLUF + │
+ │& Gate │      │+ Range│       │Reads/&&│       │Subagent│       │-q Test│       │Links   │
  └───────┘      └───────┘       └────────┘       └────────┘       └───────┘       └────────┘
   Stage 1        Stage 2         Stage 3          Stage 4          Stage 5         Stage 5
 ```
 
 ---
 
-## Measured Impact (`Gemini 4 Carbon Medium`, 3-Way Benchmark)
+## Description
 
-Tested across three isolated sessions solving the exact same multi-file Python checkout bug + compliance-trap prompt (reproducible via [`benchmark/generate_fixture.py`](benchmark/generate_fixture.py)):
+`enhance-prompting` is a lightweight (~350-token), **100% stateless** instruction protocol (`AGENTS.md`) and progressive skill pack (`skills/`) designed to make AI coding agents faster, more accurate, and dramatically cheaper to run across **Antigravity**, **Claude Code**, **Cursor**, **Codex**, **Gemini CLI**, **Windsurf**, and **Cline**.
 
-| Metric | Baseline (Unguided) | Protocol Only (Cold Repo) | Protocol + Second Brain (Warm) |
+Out of the box, AI coding agents waste quota and degrade response quality in predictable ways: reading entire unrelated files one by one, flooding permanent chat history with verbose passing test logs, echoing 100+ lines of modified code back into chat, and burning tens of thousands of hidden thinking tokens guessing around ambiguous or unsafe prompts. `enhance-prompting` fixes this at the rule layer—enforcing upfront ambiguity & safety pushback gates, symbol-first `L1-L35` header + line-range reads, parallel tool batching, quiet-first CLI verification, `5+`-file subagent isolation, and concise BLUF + `file://` diff summaries—without creating any extra memory or state files inside your projects.
+
+---
+
+## Measured Impact (`Gemini 4 Carbon Medium`, 2-Way Benchmark)
+
+Tested across two isolated sessions solving the exact same multi-file Python checkout bug + compliance-trap prompt (reproducible via [`benchmark/generate_fixture.py`](benchmark/generate_fixture.py)):
+
+| Metric | Baseline (Unguided) | Lean-Loop & High-Signal Protocol | Net Improvement |
 | :--- | :---: | :---: | :---: |
-| **Weighted Credit Burn** | `339,696` | `143,907` (`-57.6%`) | **`141,504` (`-58.3%`)** |
-| **Output + Thinking Tokens** | `49,089` | **`16,527` (`-66.3%`)** | `18,386` (`-62.5%`) |
-| **Total API Tokens** | `492,396` | `338,274` (`-31.3%`) | **`258,025` (`-47.6%`)** |
-| **Wall-Clock Duration** | `11m 01s` | **`4m 04s` (`2.6x` faster)** | `4m 12s` |
-| **Peak Context Tax (Turn 2)** | `74,375` | **`41,056` (`-44.8%`)** | `43,622` |
-| **Permanent Regression Test Added** | No (`11/11`) | **Yes (`12/12`)** | **Yes (`12/12`)** |
+| **Weighted Credit Burn** | `339,696` | **`143,907`** | **-57.6% credit burn** |
+| **Output + Thinking Tokens** | `49,089` | **`16,527`** | **-66.3% output waste** |
+| **Fresh (Uncached) Input Tokens** | `110,010` | **`50,694`** | **-53.9% fresh input** |
+| **Wall-Clock Duration** | `11m 01s` | **`4m 04s`** | **2.6x faster** |
+| **Peak Context Tax (Turn 2)** | `74,375` | **`41,056`** | **-44.8% smaller context** |
+| **Permanent Regression Test Added** | No (`11/11`) | **Yes (`12/12`)** | **Higher coverage** |
 
 See [benchmark/README.md](benchmark/README.md) for the exact fixture, prompt, and verification instructions.
 
@@ -34,13 +40,13 @@ See [benchmark/README.md](benchmark/README.md) for the exact fixture, prompt, an
 
 ## Quick Start
 
-**Fastest path — any agent supporting `SKILL.md`.** Install the 3 progressive skills via the open [skills CLI](https://github.com/vercel-labs/skills):
+**Fastest path — any agent supporting `SKILL.md`.** Install the progressive skills via the open [skills CLI](https://github.com/vercel-labs/skills):
 
 ```bash
 npx skills add aseamo/enhance-prompting
 ```
 
-Or clone and install the global `AGENTS.md` rule (~350 tokens, zero junk files in daily chats):
+Or clone and install the global `AGENTS.md` rule (~350 tokens, stateless, zero extra files created in any project):
 
 ```powershell
 # Windows (PowerShell)
@@ -55,8 +61,6 @@ git clone https://github.com/aseamo/enhance-prompting.git
 cd enhance-prompting
 ./scripts/install.sh
 ```
-
-> **Want cross-chat project memory too?** Pass `-WithSecondBrainLock -InitProjectBrain "<project-path>"` (PowerShell) or `--with-second-brain-lock --init-project-brain "<project-path>"` (Bash) to enable opt-in `.agents/memory/` inside a specific project while keeping miscellaneous daily chats 100% file-free.
 
 Prefer a native setup for your tool? Pick your host below:
 
@@ -116,7 +120,7 @@ Copy [`AGENTS.md`](AGENTS.md) into `.windsurfrules`, `.github/copilot-instructio
 
 ## Adoption
 
-Already installed? See the **[Adoption Guide](docs/adoption-guide.md)** to choose between the **Stateless Daily Default** (zero repo footprint) and the **Phased Second Brain Rollout** (for greenfield and established multi-session codebases, including solo vs. multi-developer Git rules). For universal installation steps, see [docs/getting-started.md](docs/getting-started.md).
+Already installed? See the **[Adoption Guide](docs/adoption-guide.md)** for personal zero-footprint defaults vs. team-wide rollouts on greenfield and established codebases. For universal installation steps, see [docs/getting-started.md](docs/getting-started.md).
 
 ---
 
@@ -127,7 +131,7 @@ Already installed? See the **[Adoption Guide](docs/adoption-guide.md)** to choos
 | Gate | What It Enforces | Token & Quality Impact |
 | :--- | :--- | :--- |
 | **1. Intent & Pushback Gate** | Clarifies high-impact ambiguity before editing; flags security/financial traps upfront (`"Quick PoC / prototype"` bypasses) | Prevents multi-turn rework and 40K-token thinking spirals |
-| **2. Lean Execution Loop** | Symbol search -> `L1-L35` header + range reads, parallel tool batching, `-q` CLI (`-vv` on failures), `5+`-file subagent isolation | Cuts fresh input by ~55% and keeps raw exploration out of chat |
+| **2. Lean Execution Loop** | Symbol search -> `L1-L35` header + range reads, parallel tool batching, `-q` CLI (`-vv` on failures), `5+`-file subagent isolation | Cuts fresh input by >50% and keeps raw exploration out of chat |
 | **3. Grounded Verification** | Never guesses unseen code or flags; runs one post-edit check command before claiming completion | Eliminates hallucinated fixes and repeated test reruns |
 | **4. High-Signal Delivery** | BLUF in Sentence 1, bullet diff summaries with `file://` links instead of code echoes, Artifact routing, `/compact` reminders | Cuts expensive ($3\times\text{–}5\times$) output tokens by >60% |
 
@@ -136,7 +140,6 @@ Already installed? See the **[Adoption Guide](docs/adoption-guide.md)** to choos
 | Skill | Purpose | When It Activates |
 | :--- | :--- | :--- |
 | [lean-loop-execution](skills/lean-loop-execution/SKILL.md) | Header+range reads, parallel batching, `-q`/`-vv` fallback, `5+`-file subagent isolation | Reading codebases, multi-file edits, running tests |
-| [project-second-brain](skills/project-second-brain/SKILL.md) | Opt-in `.agents/memory/` vault (`STATE.md`, `DECISIONS.md`, `LESSONS.md`, `sessions/`) with zero-junk guards | Initializing or resuming persistent project memory |
 | [high-signal-delivery](skills/high-signal-delivery/SKILL.md) | Ambiguity gate, compliance pushback, BLUF formatting, diff-link reporting | Planning, rejecting unsafe shortcuts, summarizing completed edits |
 
 ### Reference Checklists (`references/`)
@@ -150,7 +153,7 @@ Already installed? See the **[Adoption Guide](docs/adoption-guide.md)** to choos
 
 ## How It Works
 
-Every tool call in an agent loop re-transmits `Overhead + ChatHistory + ToolOutputs` to a stateless model, while output and hidden thinking tokens cost **$3\times\text{–}5\times$** more per token than input tokens. Keeping [`AGENTS.md`](AGENTS.md) compact (~350 tokens), batching `L1-L35` + range reads, isolating noisy sweeps inside disposable subagents, and resetting long sessions via opt-in `STATE.md` breaks that compounding cost curve while preserving prompt-cache prefixes.
+Every tool call in an agent loop re-transmits `Overhead + ChatHistory + ToolOutputs` to a stateless model, while output and hidden thinking tokens cost **$3\times\text{–}5\times$** more per token than input tokens. Keeping [`AGENTS.md`](AGENTS.md) compact (~350 tokens), batching `L1-L35` + range reads, isolating noisy sweeps inside disposable subagents, and compacting long sessions breaks that compounding cost curve while preserving prompt-cache prefixes.
 
 Read the full mathematical breakdown and architecture diagrams in [docs/token-mechanics-and-architecture.md](docs/token-mechanics-and-architecture.md).
 
@@ -164,9 +167,9 @@ Read the full mathematical breakdown and architecture diagrams in [docs/token-me
 | `-q` flags hide stdout when a test unexpectedly fails | Re-run *only* the failing test with `-vv` |
 | Subagent cold-start costs more on 1–3 file lookups | Strict `5+` files threshold before spawning `research` |
 | ~350-token fixed overhead on trivial 1-shot Q&A chats | Breaks even on the first multi-step coding task |
-| Optional Second Brain files can go stale or cause Git churn | Opt-in only; code on disk always wins on conflict |
+| Link-only diff summaries require clicking files | Say *"show full code"* whenever inline code is wanted |
 
-Read all **9 downsides, failure modes, and mitigations** in [docs/tradeoffs-and-limitations.md](docs/tradeoffs-and-limitations.md).
+Read all **6 downsides, failure modes, and mitigations** in [docs/tradeoffs-and-limitations.md](docs/tradeoffs-and-limitations.md).
 
 ---
 
@@ -177,18 +180,11 @@ Read all **9 downsides, failure modes, and mitigations** in [docs/tradeoffs-and-
 | [`AGENTS.md`](AGENTS.md) | Standalone stateless v2 protocol (~350 tokens, universal across hosts) |
 | [`CLAUDE.md`](CLAUDE.md) | `@AGENTS.md` shim for Claude Code |
 | [`plugin.json`](plugin.json), [`rules/`](rules/AGENTS.md) | Native Antigravity & Copilot CLI plugin manifest and bundled rule |
-| [`skills/`](skills/lean-loop-execution/SKILL.md) | 3 progressive `SKILL.md` workflows |
+| [`skills/`](skills/lean-loop-execution/SKILL.md) | 2 progressive `SKILL.md` workflows |
 | [`references/`](references/cli-quiet-flags.md) | CLI quiet-flag matrix and model routing decision table |
-| [`templates/`](templates/AGENTS.with-second-brain.md) | Opt-in Second Brain lock rule + starter `STATE.md`, `DECISIONS.md`, `LESSONS.md` |
 | [`scripts/`](scripts/install.ps1) | Cross-platform PowerShell (`install.ps1`) and Bash (`install.sh`) installers |
-| [`benchmark/`](benchmark/README.md) | Reproducible 3-way checkout/ledger A/B fixture generator (`generate_fixture.py`) |
+| [`benchmark/`](benchmark/README.md) | Reproducible 2-way checkout/ledger A/B fixture generator (`generate_fixture.py`) |
 | [`docs/`](docs/getting-started.md) | Setup guides, adoption paths, token architecture, and limitations |
-
----
-
-## Why `enhance-prompting`?
-
-Default AI coding agents waste quota in predictable ways: reading whole unrelated files sequentially, running verbose test suites that dump hundreds of passing log lines into permanent context, and burning tens of thousands of hidden thinking tokens guessing around ambiguous or unsafe prompts. `enhance-prompting` replaces ad-hoc prompting with a compact, verifiable engineering operating discipline that keeps context lean, surfaces risks before code is written, and works across every major model and IDE.
 
 ---
 

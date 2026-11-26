@@ -16,7 +16,7 @@ Claude Code reads `CLAUDE.md` files automatically and supports progressive `SKIL
 
 ### Option 2: Global Personal Install (`~/.claude/CLAUDE.md`)
 
-Copy the contents of [`AGENTS.md`](../AGENTS.md) (or [`templates/AGENTS.with-second-brain.md`](../templates/AGENTS.with-second-brain.md)) into `~/.claude/CLAUDE.md` so all Claude Code sessions obey the Lean-Loop & High-Signal protocol automatically.
+Copy [`AGENTS.md`](../AGENTS.md) directly into `~/.claude/CLAUDE.md` (or run `./scripts/install.sh --target ~/.claude/CLAUDE.md`) so all Claude Code sessions obey the Lean-Loop & High-Signal protocol automatically.
 
 ---
 

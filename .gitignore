@@ -1,6 +1,16 @@
+# Environment variables & secrets (never expose real .env files publicly)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python & test artifacts
 __pycache__/
 *.py[cod]
 .pytest_cache/
+benchmark/_tmp_verify/
+
+# OS metadata
 .DS_Store
 Thumbs.db
-benchmark/_tmp_verify/

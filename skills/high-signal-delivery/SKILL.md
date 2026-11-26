@@ -24,7 +24,7 @@ Output and hidden thinking tokens cost $3\times\text{–}5\times$ more per token
    - Lead Sentence 1 with the direct verdict, outcome, or pushback decision—cut filler intros and recaps.
    - Summarize modified files in short bullets with clickable `file://` line links instead of pasting full code blocks into chat (unless the user explicitly asks to `"show full code"`).
    - Route lengthy reports or architecture plans to Artifacts without re-summarizing their contents inline.
-   - Remind the user to run `/compact` (or start a fresh chat when `STATE.md` is active) after major milestones or ~15 turns.
+   - Remind the user to run `/compact` (or start a fresh chat) after major milestones or ~15 turns.
 
 ## Common Rationalizations
 

@@ -1,6 +1,6 @@
 # Using `enhance-prompting` with Google Antigravity
 
-Google Antigravity (Antigravity App, Antigravity IDE, and Antigravity CLI `agy`) natively discovers `AGENTS.md` rules, `skills/`, `plugin.json`, and lifecycle hooks.
+Google Antigravity (Antigravity App, Antigravity IDE, and Antigravity CLI `agy`) natively discovers `AGENTS.md` rules, `skills/`, and `plugin.json`.
 
 ---
 
@@ -8,7 +8,7 @@ Google Antigravity (Antigravity App, Antigravity IDE, and Antigravity CLI `agy`)
 
 ### Option 1: Global Stateless Rule (Recommended)
 
-Install [`AGENTS.md`](../AGENTS.md) to `~/.gemini/config/AGENTS.md` so every project and daily chat gets the Lean-Loop & High-Signal Protocol with zero junk files:
+Install [`AGENTS.md`](../AGENTS.md) to `~/.gemini/config/AGENTS.md` so every project and daily chat gets the Lean-Loop & High-Signal Protocol with zero extra files:
 
 - **Windows (PowerShell)**:
   ```powershell
@@ -19,7 +19,7 @@ Install [`AGENTS.md`](../AGENTS.md) to `~/.gemini/config/AGENTS.md` so every pro
   ./scripts/install.sh
   ```
 
-To also install the 3 progressive skills globally, link or copy [`skills/`](../skills/lean-loop-execution/SKILL.md) into `~/.gemini/config/skills/` (or run `npx skills add aseamo/enhance-prompting`).
+To also install the 2 progressive skills globally, link or copy [`skills/`](../skills/lean-loop-execution/SKILL.md) into `~/.gemini/config/skills/` (or run `npx skills add aseamo/enhance-prompting`).
 
 ### Option 2: Native Plugin Installation (`agy`)
 
@@ -59,4 +59,3 @@ Pairing the protocol with **Orchestrator** mode prevents burning frontier reason
 | **`/btw <question>`** | Runs read-only side lookups in a separate tab that never enters main `ChatHistory`. |
 | **`@` Mentions & `Ctrl+L` Quote** | Sends file paths or exact line selections instead of pasting full files into your prompt. |
 | **CLI `/context` & `/usage`** | Shows exact token breakdown (messages, rules, skills, MCPs) and remaining model quotas. |
-| **Local Mode vs. New Worktree Mode** | If using `.agents/memory/` in a Git repo and `.gitignore`-ing `STATE.md`, use **Local Mode** (gitignored files are not copied into new Git worktrees). |

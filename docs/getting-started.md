@@ -8,26 +8,21 @@
 
 ### 1. Clone or Install via Skills CLI
 
-Install all 3 progressive skills in one command with the open [skills CLI](https://github.com/vercel-labs/skills):
+Install the 2 progressive skills in one command with the open [skills CLI](https://github.com/vercel-labs/skills):
 
 ```bash
 npx skills add aseamo/enhance-prompting
 ```
 
-Or clone the repository directly to install the global `AGENTS.md` rule and templates:
+Or clone the repository directly to install the global `AGENTS.md` rule:
 
 ```bash
 git clone https://github.com/aseamo/enhance-prompting.git
 ```
 
-### 2. Choose Your Mode
+### 2. Install the Stateless Protocol (`AGENTS.md`)
 
-| Setup Mode | What Gets Installed | Best For |
-| :--- | :--- | :--- |
-| **Stateless Protocol Only (Default)** | Global `AGENTS.md` (~350 tokens) + optional `skills/` | Everyday Q&A, single-session bug fixes, and zero repo footprint |
-| **Protocol + Opt-In Second Brain** | Global `AGENTS.with-second-brain.md` + `<project>/.agents/memory/` | Multi-session projects where fresh chats must retain state & ADRs |
-
-Run the included installer from the cloned directory:
+Run the included installer from the cloned directory to write `~/.gemini/config/AGENTS.md` (backing up any existing file to `AGENTS.md.bak`):
 
 - **Windows (PowerShell)**:
   ```powershell
@@ -38,30 +33,27 @@ Run the included installer from the cloned directory:
   ./scripts/install.sh
   ```
 
-Pass `-WithSecondBrainLock -InitProjectBrain "<project-path>"` (PowerShell) or `--with-second-brain-lock --init-project-brain "<project-path>"` (Bash) to initialize an isolated `.agents/memory/` vault inside a specific project.
+Pass `-Target "<path>"` (PowerShell) or `--target "<path>"` (Bash) to install to a custom rule path (for example `~/.claude/CLAUDE.md` or a specific project root).
 
 ---
 
-## Minimal vs. Full Lifecycle Setup
+## Minimal vs. Full Setup
 
 ### Minimal (Highest ROI in 30 Seconds)
-1. Install [`AGENTS.md`](../AGENTS.md) globally (`~/.gemini/config/AGENTS.md` for Antigravity, or project root for Cursor/Codex/Windsurf).
+1. Install [`AGENTS.md`](../AGENTS.md) (~350 tokens, completely stateless—writes zero extra files).
 2. Switch your model selector to **Orchestrator** (Antigravity) or **`opusplan`** (Claude Code) so a fast executor handles file searches and test loops.
 
-### Full Setup (Multi-Session Projects)
-1. Use [`templates/AGENTS.with-second-brain.md`](../templates/AGENTS.with-second-brain.md) globally (includes the **No-Junk Lock** so daily chats never write stray files).
-2. Initialize `.agents/memory/` only inside active long-lived repositories.
-3. Pair with the three progressive skills (`lean-loop-execution`, `project-second-brain`, `high-signal-delivery`) and [`references/`](../references/cli-quiet-flags.md).
+### Full Setup (Protocol + Progressive Skills + References)
+1. Install [`AGENTS.md`](../AGENTS.md) globally or per repository.
+2. Add the two progressive skills (`lean-loop-execution`, `high-signal-delivery`) and [`references/`](../references/cli-quiet-flags.md) so detailed checklists load on demand without inflating always-on rules.
 
 ---
 
-## Working Across Sessions
+## Keeping Long Sessions Lean
 
-When using the opt-in Second Brain (`STATE.md`, `DECISIONS.md`, `LESSONS.md`):
-
-- **Before ending a session**: Ensure `STATE.md` (`<120` lines) reflects what was completed, what commands passed, and the exact next task, with detailed diffs/commands logged in `sessions/YYYY-MM-DD.md`.
-- **When starting a fresh chat**: Treat `STATE.md` as a **pointer index**, not blind truth. Verify `git status` and actual source lines before editing, and re-run checks if code changed outside the chat.
-- **Why fresh chats save credits**: Starting Turn 1 in a fresh chat with `STATE.md` cuts context by **40%–80%** compared to continuing Turn 25 of a bloated session.
+- **Compact after discovery**: Run `/compact Keep target file paths, architecture decisions, and failing test names` right after finishing exploration.
+- **Offload side lookups**: Use `/btw <question>` (in Antigravity) for read-only questions so they stay out of your main conversation history.
+- **Start fresh on new tasks**: When switching to an unrelated feature or bug, open a fresh chat so Turn 1 does not pay to re-send stale diffs and logs.
 
 ---
 
