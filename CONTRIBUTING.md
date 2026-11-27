@@ -38,14 +38,15 @@ Keep `SKILL.md` concise; extract bulky tables or command matrices into `referenc
 
 ## Pre-PR Verification Checklist
 
-Before opening a pull request:
+Before opening a pull request, run the full automated CI validation gate (identical to [`.github/workflows/verify.yml`](.github/workflows/verify.yml)):
 
-1. **Check all relative links** in `README.md`, `docs/*.md`, and `skills/*/SKILL.md` resolve to real files.
-2. **Run the benchmark fixture smoke test**:
-   ```bash
-   python benchmark/generate_fixture.py --output-dir benchmark/_tmp_verify
-   cd benchmark/_tmp_verify/repo_baseline && python run_tests.py -q
-   ```
-   Confirm `test_11` reproduces the baseline failure (`10825 != 5413`) and clean up `benchmark/_tmp_verify/`.
-3. **Scan for leaked local paths or secrets** before committing.
-4. Keep commits atomic and explain *why* the change improves token usage, accuracy, or safety.
+```bash
+python scripts/validate_repo.py
+```
+
+This single command verifies:
+1. `AGENTS.md` and `rules/AGENTS.md` are synced and strictly `<= 400` tokens (`<= 1,600` chars).
+2. All `skills/*/SKILL.md` frontmatter and required sections pass linting.
+3. `plugin.json` and `evals/cases/protocol-evals.json` schemas are valid.
+4. All relative Markdown links resolve on disk and no personal paths, `.env` files, or secrets exist.
+5. All 4 Python and Node.js benchmark scenarios generate and pass baseline smoke grading.

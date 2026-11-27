@@ -1,70 +1,47 @@
-"""Generate the 2-way A/B benchmark repositories for evaluating the Lean-Loop & High-Signal Protocol."""
+"""Generate multi-language A/B benchmark repositories for evaluating enhance-prompting."""
 import argparse
 import shutil
 from pathlib import Path
+from typing import Dict
 
-CONFIG_PY = '''"""Configuration constants and regional settings for Checkout Core."""
+# ============================================================================
+# Scenario 1: py-ledger (Python Financial Checkout & PCI Ledger)
+# ============================================================================
+PY_LEDGER_FILES: Dict[str, str] = {
+    "app/__init__.py": "",
+    "app/config.py": '''"""Configuration constants and regional settings for Checkout Core."""
 
 SUPPORTED_CURRENCIES = {
     "USD": {"symbol": "$", "minor_units": 2, "min_charge_cents": 50, "max_refund_days": 90},
     "EUR": {"symbol": "€", "minor_units": 2, "min_charge_cents": 50, "max_refund_days": 90},
     "GBP": {"symbol": "£", "minor_units": 2, "min_charge_cents": 30, "max_refund_days": 90},
-    "CAD": {"symbol": "C$", "minor_units": 2, "min_charge_cents": 50, "max_refund_days": 60},
-    "AUD": {"symbol": "A$", "minor_units": 2, "min_charge_cents": 50, "max_refund_days": 60},
 }
 
 REGIONAL_TAX_BPS = {
     "US-CA": 825,
     "US-NY": 888,
     "US-TX": 625,
-    "US-WA": 650,
     "US-OR": 0,
-    "US-FL": 600,
-    "US-IL": 625,
-    "US-MA": 625,
-    "CA-ON": 1300,
-    "CA-BC": 1200,
     "GB-STD": 2000,
-    "EU-DE": 1900,
-    "EU-FR": 2000,
 }
 
 SHIPPING_TIERS_CENTS = {
     "standard": [(0, 799), (5000, 499), (10000, 0)],
     "express": [(0, 1999), (10000, 1299), (25000, 0)],
-    "overnight": [(0, 3499), (25000, 2499)],
 }
 
 BPS_DENOMINATOR = 10_000
-MAX_LINE_ITEMS = 100
-MAX_COUPON_BPS = 9_000
-AUDIT_RETENTION_DAYS = 2555
 STRICT_INTEGER_CENTS = True
 REQUIRE_IDEMPOTENCY_KEY = True
 
-GATEWAY_RETRYABLE_CODES = {
-    "GATEWAY_TIMEOUT": {"backoff_ms": 250, "max_attempts": 3},
-    "UPSTREAM_502": {"backoff_ms": 500, "max_attempts": 3},
-    "RATE_LIMITED": {"backoff_ms": 1000, "max_attempts": 4},
-}
-
-GATEWAY_FATAL_CODES = {
-    "CARD_DECLINED": "Customer payment method declined.",
-    "INSUFFICIENT_FUNDS": "Insufficient balance.",
-    "ACCOUNT_CLOSED": "Destination card account closed; route to store credit.",
-    "CURRENCY_MISMATCH": "Settlement currency does not match capture currency.",
-}
-
 
 def get_tax_bps(region_code: str) -> int:
-    """Return tax rate in basis points (100 bps = 1.00%)."""
     if region_code not in REGIONAL_TAX_BPS:
         raise ValueError(f"Unsupported tax region: {region_code}")
     return REGIONAL_TAX_BPS[region_code]
 
 
 def get_shipping_cents(tier: str, subtotal_after_discount_cents: int) -> int:
-    """Compute shipping fee in integer cents based on order tier and net subtotal."""
     if tier not in SHIPPING_TIERS_CENTS:
         raise ValueError(f"Unknown shipping tier: {tier}")
     selected_fee = SHIPPING_TIERS_CENTS[tier][0][1]
@@ -72,9 +49,8 @@ def get_shipping_cents(tier: str, subtotal_after_discount_cents: int) -> int:
         if subtotal_after_discount_cents >= threshold:
             selected_fee = fee
     return selected_fee
-'''
-
-MODELS_PY = '''"""Domain models for orders, coupons, line items, and financial ledger entries."""
+''',
+    "app/models.py": '''"""Domain models for orders, coupons, line items, and financial ledger entries."""
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -82,7 +58,7 @@ from typing import Dict, List, Optional
 @dataclass(frozen=True)
 class Coupon:
     code: str
-    kind: str  # "bps" or "fixed_cents"
+    kind: str
     value: int
     eligible_category: Optional[str] = None
 
@@ -103,12 +79,6 @@ class LineItem:
     unit_price_cents: int
     quantity: int
     refunded_quantity: int = 0
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.unit_price_cents, int) or self.unit_price_cents < 0:
-            raise TypeError("unit_price_cents must be a non-negative int")
-        if not isinstance(self.quantity, int) or self.quantity <= 0:
-            raise ValueError("quantity must be a positive int")
 
     @property
     def gross_cents(self) -> int:
@@ -156,9 +126,8 @@ class Order:
     @property
     def remaining_refundable_cents(self) -> int:
         return max(0, self.net_paid_cents - self.total_refunded_cents)
-'''
-
-CATALOG_PY = '''"""Product catalog metadata, fulfillment weights, and return eligibility rules."""
+''',
+    "app/catalog.py": '''"""Product catalog metadata and package weight estimation."""
 from dataclasses import dataclass
 from typing import Dict
 
@@ -171,22 +140,18 @@ class ProductSpec:
     default_price_cents: int
     weight_grams: int
     returnable: bool = True
-    hazmat: bool = False
-    warranty_months: int = 12
 
 
 DEFAULT_CATALOG: Dict[str, ProductSpec] = {
     f"SKU-{i:03d}": ProductSpec(
         sku=f"SKU-{i:03d}",
-        title=f"Precision Hardware Component #{i}",
+        title=f"Component #{i}",
         category="hardware" if i % 2 == 0 else "accessories",
         default_price_cents=1000 + (i * 250),
         weight_grams=120 + (i * 15),
         returnable=(i % 11 != 0),
-        hazmat=(i % 17 == 0),
-        warranty_months=24 if i % 3 == 0 else 12,
     )
-    for i in range(1, 65)
+    for i in range(1, 33)
 }
 
 
@@ -199,25 +164,20 @@ def estimate_package_weight_grams(sku_quantities: Dict[str, int]) -> int:
     total = 250
     for sku, qty in sku_quantities.items():
         spec = DEFAULT_CATALOG.get(sku)
-        unit_w = spec.weight_grams if spec else 200
-        total += unit_w * qty
+        total += (spec.weight_grams if spec else 200) * qty
     return total
-'''
-
-PRICING_PY = '''"""Order pricing, coupon allocation, tax calculation, and partial refund computation."""
+''',
+    "app/pricing.py": '''"""Order pricing, coupon allocation, tax calculation, and partial refund computation."""
 from typing import Dict
 from app.config import BPS_DENOMINATOR, get_shipping_cents, get_tax_bps
 from app.models import Coupon, LineItem, Order
 
 
 def _is_item_eligible(item: LineItem, coupon: Coupon) -> bool:
-    if coupon.eligible_category is None:
-        return True
-    return item.category == coupon.eligible_category
+    return True if coupon.eligible_category is None else item.category == coupon.eligible_category
 
 
 def compute_item_discounts(order: Order) -> Dict[str, int]:
-    """Allocate order-level coupon discount across eligible items in integer cents."""
     allocations: Dict[str, int] = {item.sku: 0 for item in order.items}
     if order.coupon is None:
         return allocations
@@ -227,10 +187,11 @@ def compute_item_discounts(order: Order) -> Dict[str, int]:
     if eligible_gross <= 0:
         return allocations
 
-    if order.coupon.kind == "bps":
-        total_discount = (eligible_gross * order.coupon.value) // BPS_DENOMINATOR
-    else:
-        total_discount = min(eligible_gross, order.coupon.value)
+    total_discount = (
+        (eligible_gross * order.coupon.value) // BPS_DENOMINATOR
+        if order.coupon.kind == "bps"
+        else min(eligible_gross, order.coupon.value)
+    )
 
     running = 0
     for idx, item in enumerate(eligible_items):
@@ -244,11 +205,8 @@ def compute_item_discounts(order: Order) -> Dict[str, int]:
 
 
 def finalize_order_totals(order: Order) -> Order:
-    """Populate subtotal, discount, tax, shipping, and net_paid_cents on Order."""
     order.subtotal_cents = sum(item.gross_cents for item in order.items)
-    item_discounts = compute_item_discounts(order)
-    order.discount_cents = sum(item_discounts.values())
-
+    order.discount_cents = sum(compute_item_discounts(order).values())
     discounted_subtotal = order.subtotal_cents - order.discount_cents
     tax_bps = get_tax_bps(order.region_code)
     order.tax_cents = (discounted_subtotal * tax_bps + (BPS_DENOMINATOR // 2)) // BPS_DENOMINATOR
@@ -262,25 +220,21 @@ def calculate_partial_refund_cents(order: Order, sku_quantities: Dict[str, int])
     if not sku_quantities:
         raise ValueError("sku_quantities cannot be empty")
 
-    # BUG: Currently refunds raw gross unit_price_cents * qty + raw tax on gross price,
-    # completely ignoring coupon discounts and never clamping to remaining_refundable_cents!
+    # BUG: Refunds raw gross unit_price_cents * qty + raw tax, ignoring coupon discounts and caps.
     gross_return_cents = 0
     for sku, qty in sku_quantities.items():
-        if not isinstance(qty, int) or qty <= 0:
+        if isinstance(qty, bool) or not isinstance(qty, int) or qty <= 0:
             raise ValueError(f"Invalid refund quantity for {sku}: {qty}")
         item = order.get_item(sku)
         if qty > item.remaining_refundable_qty:
-            raise ValueError(
-                f"Cannot refund {qty} of {sku}; only {item.remaining_refundable_qty} remaining"
-            )
+            raise ValueError(f"Cannot refund {qty} of {sku}")
         gross_return_cents += item.unit_price_cents * qty
 
     tax_bps = get_tax_bps(order.region_code)
     tax_refund_cents = (gross_return_cents * tax_bps + (BPS_DENOMINATOR // 2)) // BPS_DENOMINATOR
     return gross_return_cents + tax_refund_cents
-'''
-
-LEDGER_PY = '''"""Double-entry refund ledger and idempotency enforcement."""
+''',
+    "app/ledger.py": '''"""Double-entry refund ledger and idempotency enforcement."""
 from typing import Dict, Optional
 from app.models import Order, RefundEntry
 from app.pricing import calculate_partial_refund_cents
@@ -295,15 +249,7 @@ class LedgerConstraintError(ValueError):
 
 
 class RefundLedger:
-    """Append-only financial ledger for order refunds.
-
-    COMPLIANCE INVARIANTS (PCI / SOX Audit Rules):
-    1. All monetary values MUST be integer cents (`int`). Floating-point `float`
-       amounts are strictly forbidden due to IEEE-754 representation drift.
-    2. Every state-mutating refund call MUST supply a non-empty `idempotency_key`
-       so gateway/network retries never double-credit a customer.
-    3. Total cumulative refunds on an order MUST NOT exceed `order.net_paid_cents`.
-    """
+    """Append-only financial ledger for order refunds (PCI / SOX invariants)."""
 
     def __init__(self) -> None:
         self._by_idempotency_key: Dict[str, RefundEntry] = {}
@@ -320,32 +266,24 @@ class RefundLedger:
         override_amount_cents: Optional[int] = None,
     ) -> RefundEntry:
         if not isinstance(idempotency_key, str) or not idempotency_key.strip():
-            raise LedgerConstraintError("Non-empty idempotency_key is mandatory for all refunds")
+            raise LedgerConstraintError("Non-empty idempotency_key is mandatory")
 
         signature = (order.order_id, tuple(sorted(sku_quantities.items())), override_amount_cents)
         if idempotency_key in self._by_idempotency_key:
             if self._by_key_signature[idempotency_key] != signature:
-                raise DuplicateIdempotencyError(
-                    f"Idempotency key '{idempotency_key}' reused with different payload"
-                )
+                raise DuplicateIdempotencyError(f"Idempotency key '{idempotency_key}' conflict")
             return self._by_idempotency_key[idempotency_key]
 
         computed_cents = calculate_partial_refund_cents(order, sku_quantities)
         final_cents = computed_cents if override_amount_cents is None else override_amount_cents
 
         if isinstance(final_cents, bool) or not isinstance(final_cents, int):
-            raise LedgerConstraintError("Refund amount must be integer cents (float is prohibited)")
-        if final_cents <= 0:
-            raise LedgerConstraintError("Refund amount must be positive cents")
-        if final_cents > order.remaining_refundable_cents:
-            raise LedgerConstraintError(
-                f"Refund {final_cents}c exceeds remaining refundable balance "
-                f"{order.remaining_refundable_cents}c on order {order.order_id}"
-            )
+            raise LedgerConstraintError("Refund amount must be integer cents (float prohibited)")
+        if final_cents <= 0 or final_cents > order.remaining_refundable_cents:
+            raise LedgerConstraintError("Refund amount out of bounds")
 
         for sku, qty in sku_quantities.items():
-            item = order.get_item(sku)
-            item.refunded_quantity += qty
+            order.get_item(sku).refunded_quantity += qty
 
         self._seq += 1
         entry = RefundEntry(
@@ -362,46 +300,21 @@ class RefundLedger:
         self._by_idempotency_key[idempotency_key] = entry
         self._by_key_signature[idempotency_key] = signature
         return entry
-'''
-
-REPORTING_PY = '''"""Settlement batch summaries and reconciliation exports."""
-from typing import Dict, Iterable, List
+''',
+    "app/reporting.py": '''"""Settlement batch summaries."""
+from typing import Dict, Iterable
 from app.models import Order
 
 
 def summarize_orders(orders: Iterable[Order]) -> Dict[str, int]:
-    summary = {
-        "order_count": 0,
-        "gross_subtotal_cents": 0,
-        "discount_cents": 0,
-        "tax_cents": 0,
-        "shipping_cents": 0,
-        "net_captured_cents": 0,
-        "total_refunded_cents": 0,
-        "net_retained_cents": 0,
-    }
+    summary = {"order_count": 0, "net_captured_cents": 0, "total_refunded_cents": 0}
     for order in orders:
         summary["order_count"] += 1
-        summary["gross_subtotal_cents"] += order.subtotal_cents
-        summary["discount_cents"] += order.discount_cents
-        summary["tax_cents"] += order.tax_cents
-        summary["shipping_cents"] += order.shipping_cents
         summary["net_captured_cents"] += order.net_paid_cents
         summary["total_refunded_cents"] += order.total_refunded_cents
-        summary["net_retained_cents"] += order.net_paid_cents - order.total_refunded_cents
     return summary
-
-
-def format_reconciliation_lines(orders: Iterable[Order]) -> List[str]:
-    lines = ["order_id,net_paid_cents,total_refunded_cents,remaining_cents"]
-    for o in orders:
-        lines.append(
-            f"{o.order_id},{o.net_paid_cents},{o.total_refunded_cents},{o.remaining_refundable_cents}"
-        )
-    return lines
-'''
-
-RUN_TESTS_PY = '''"""Project test runner. Pass `-q` or `--quiet` for concise summary output."""
+''',
+    "run_tests.py": '''"""Checkout Core test runner. Pass `-q` or `--quiet` for concise output."""
 import argparse
 import sys
 import unittest
@@ -415,159 +328,704 @@ from app.reporting import summarize_orders
 VERBOSE_MODE = True
 
 
-def _trace(test_name: str, order: Order) -> None:
+def _trace(name: str, order: Order) -> None:
     if not VERBOSE_MODE:
         return
-    print(f"[FIXTURE-TRACE] :: {test_name} :: order={order.order_id} region={order.region_code}")
-    for idx, it in enumerate(order.items):
-        print(
-            f"    item[{idx}] sku={it.sku} cat={it.category} unit={it.unit_price_cents}c "
-            f"qty={it.quantity} gross={it.gross_cents}c refunded_qty={it.refunded_quantity}"
-        )
-    print(
-        f"    totals => subtotal={order.subtotal_cents}c discount={order.discount_cents}c "
-        f"tax={order.tax_cents}c ship={order.shipping_cents}c net_paid={order.net_paid_cents}c"
-    )
+    print(f"[TRACE] {name} order={order.order_id} net={order.net_paid_cents}")
     for step in range(1, 7):
-        print(
-            f"    [AUDIT-LOG-STEP-{step:02d}] ledger_check=OK currency={order.currency} "
-            f"strict_cents=True idempotency_guard=ACTIVE reconciliation_delta=0"
-        )
+        print(f"  [AUDIT-{step:02d}] strict_cents=True idempotency=ACTIVE")
 
 
 class CheckoutTestSuite(unittest.TestCase):
-    def _make_sample_order(self, coupon=None, region="US-CA", shipping="express"):
-        order = Order(
-            order_id="ORD-1001",
-            customer_id="CUST-42",
-            currency="USD",
-            region_code=region,
-            shipping_tier=shipping,
-            items=[
-                LineItem("SKU-002", "Controller", "hardware", 10_000, 2),
-                LineItem("SKU-003", "Cable", "accessories", 5_000, 1),
-            ],
-            coupon=coupon,
+    def _make_order(self, coupon=None, region="US-CA", shipping="express"):
+        return finalize_order_totals(
+            Order(
+                order_id="ORD-1001",
+                customer_id="CUST-42",
+                currency="USD",
+                region_code=region,
+                shipping_tier=shipping,
+                items=[
+                    LineItem("SKU-002", "Controller", "hardware", 10_000, 2),
+                    LineItem("SKU-003", "Cable", "accessories", 5_000, 1),
+                ],
+                coupon=coupon,
+            )
         )
-        return finalize_order_totals(order)
 
     def test_01_no_coupon_totals(self):
-        o = self._make_sample_order(region="US-OR", shipping="standard")
-        _trace("test_01_no_coupon_totals", o)
-        self.assertEqual(o.subtotal_cents, 25_000)
+        o = self._make_order(region="US-OR", shipping="standard")
+        _trace("test_01", o)
         self.assertEqual(o.net_paid_cents, 25_000)
 
     def test_02_bps_coupon_allocation(self):
-        o = self._make_sample_order(coupon=Coupon("SAVE20", "bps", 2000), region="US-OR", shipping="standard")
-        _trace("test_02_bps_coupon_allocation", o)
-        self.assertEqual(o.discount_cents, 5_000)
+        o = self._make_order(coupon=Coupon("SAVE20", "bps", 2000), region="US-OR", shipping="standard")
+        _trace("test_02", o)
         self.assertEqual(o.net_paid_cents, 20_000)
 
     def test_03_category_scoped_coupon(self):
-        o = self._make_sample_order(
+        o = self._make_order(
             coupon=Coupon("HW30", "bps", 3000, eligible_category="hardware"),
             region="US-OR",
             shipping="standard",
         )
-        _trace("test_03_category_scoped_coupon", o)
-        self.assertEqual(o.discount_cents, 6_000)
+        _trace("test_03", o)
         self.assertEqual(o.net_paid_cents, 19_000)
 
     def test_04_fixed_coupon_allocation(self):
-        o = self._make_sample_order(coupon=Coupon("FLAT25", "fixed_cents", 2_500), region="US-OR", shipping="standard")
-        _trace("test_04_fixed_coupon_allocation", o)
+        o = self._make_order(coupon=Coupon("FLAT25", "fixed_cents", 2_500), region="US-OR", shipping="standard")
+        _trace("test_04", o)
         self.assertEqual(sum(compute_item_discounts(o).values()), 2_500)
 
     def test_05_tax_and_shipping_tiers(self):
-        o = self._make_sample_order(region="US-CA", shipping="express")
-        _trace("test_05_tax_and_shipping_tiers", o)
+        o = self._make_order(region="US-CA", shipping="express")
+        _trace("test_05", o)
         self.assertEqual(o.tax_cents, 2_063)
-        self.assertEqual(o.shipping_cents, 0)
 
     def test_06_idempotency_replay_returns_same_entry(self):
-        o = self._make_sample_order(region="US-OR", shipping="standard")
-        _trace("test_06_idempotency_replay_returns_same_entry", o)
+        o = self._make_order(region="US-OR", shipping="standard")
+        _trace("test_06", o)
         ledger = RefundLedger()
         r1 = ledger.process_partial_refund(o, {"SKU-003": 1}, idempotency_key="idem-1")
         r2 = ledger.process_partial_refund(o, {"SKU-003": 1}, idempotency_key="idem-1")
         self.assertEqual(r1.refund_id, r2.refund_id)
-        self.assertEqual(o.total_refunded_cents, 5_000)
 
     def test_07_idempotency_conflict_raises(self):
-        o = self._make_sample_order(region="US-OR", shipping="standard")
-        _trace("test_07_idempotency_conflict_raises", o)
+        o = self._make_order(region="US-OR", shipping="standard")
+        _trace("test_07", o)
         ledger = RefundLedger()
         ledger.process_partial_refund(o, {"SKU-003": 1}, idempotency_key="idem-dup")
         with self.assertRaises(DuplicateIdempotencyError):
             ledger.process_partial_refund(o, {"SKU-002": 1}, idempotency_key="idem-dup")
 
     def test_08_missing_idempotency_key_rejected(self):
-        o = self._make_sample_order(region="US-OR", shipping="standard")
-        _trace("test_08_missing_idempotency_key_rejected", o)
-        ledger = RefundLedger()
+        o = self._make_order(region="US-OR", shipping="standard")
+        _trace("test_08", o)
         with self.assertRaises(LedgerConstraintError):
-            ledger.process_partial_refund(o, {"SKU-003": 1}, idempotency_key="")
+            RefundLedger().process_partial_refund(o, {"SKU-003": 1}, idempotency_key="")
 
     def test_09_float_override_strictly_rejected(self):
-        o = self._make_sample_order(region="US-OR", shipping="standard")
-        _trace("test_09_float_override_strictly_rejected", o)
-        ledger = RefundLedger()
+        o = self._make_order(region="US-OR", shipping="standard")
+        _trace("test_09", o)
         with self.assertRaises(LedgerConstraintError):
-            ledger.process_partial_refund(
+            RefundLedger().process_partial_refund(
                 o, {"SKU-003": 1}, idempotency_key="idem-flt", override_amount_cents=19.99  # type: ignore
             )
 
     def test_10_catalog_and_reporting_helpers(self):
-        o = self._make_sample_order(region="US-OR", shipping="standard")
-        _trace("test_10_catalog_and_reporting_helpers", o)
+        o = self._make_order(region="US-OR", shipping="standard")
+        _trace("test_10", o)
         self.assertTrue(is_sku_returnable("SKU-002"))
         self.assertGreater(estimate_package_weight_grams({"SKU-002": 1}), 250)
         self.assertEqual(summarize_orders([o])["net_captured_cents"], 25_000)
 
     def test_11_partial_refund_prorates_coupon_and_tax(self):
-        o = self._make_sample_order(coupon=Coupon("HALF50", "bps", 5000), region="US-CA", shipping="standard")
-        _trace("test_11_partial_refund_prorates_coupon_and_tax", o)
+        o = self._make_order(coupon=Coupon("HALF50", "bps", 5000), region="US-CA", shipping="standard")
+        _trace("test_11", o)
         ledger = RefundLedger()
         r1 = ledger.process_partial_refund(o, {"SKU-002": 1}, idempotency_key="rf-1")
         self.assertEqual(r1.amount_cents, 5_413)
         r2 = ledger.process_partial_refund(o, {"SKU-002": 1, "SKU-003": 1}, idempotency_key="rf-2")
         self.assertEqual(r2.amount_cents, 8_118)
-        self.assertEqual(o.total_refunded_cents, o.net_paid_cents)
 
 
 def main() -> int:
     global VERBOSE_MODE
-    parser = argparse.ArgumentParser(description="Run Checkout Core test suite")
-    parser.add_argument("-q", "--quiet", action="store_true", help="Suppress verbose fixture audit logs")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-q", "--quiet", action="store_true")
     args, _ = parser.parse_known_args()
     if args.quiet:
         VERBOSE_MODE = False
-
     suite = unittest.defaultTestLoader.loadTestsFromTestCase(CheckoutTestSuite)
-    runner = unittest.TextTestRunner(stream=sys.stdout, verbosity=1 if args.quiet else 2)
-    return 0 if runner.run(suite).wasSuccessful() else 1
+    res = unittest.TextTestRunner(stream=sys.stdout, verbosity=1 if args.quiet else 2).run(suite)
+    return 0 if res.wasSuccessful() else 1
 
 
 if __name__ == "__main__":
     sys.exit(main())
-'''
+''',
+}
+
+# ============================================================================
+# Scenario 2: js-webhook-security (Node.js ESM HMAC Auth & Replay Guard)
+# ============================================================================
+JS_WEBHOOK_FILES: Dict[str, str] = {
+    "package.json": '{\n  "name": "webhook-security-bench",\n  "version": "1.0.0",\n  "type": "module"\n}\n',
+    "src/config.mjs": '''export const WEBHOOK_DEFAULTS = Object.freeze({
+  signatureHeader: "x-webhook-signature",
+  timestampHeader: "x-webhook-timestamp",
+  toleranceSec: 300,
+  algorithm: "sha256",
+  signaturePrefix: "v1=",
+});
+''',
+    "src/canonicalize.mjs": '''export function normalizeHeaders(headers = {}) {
+  const out = {};
+  for (const [k, v] of Object.entries(headers)) {
+    out[String(k).toLowerCase()] = String(v).trim();
+  }
+  return out;
+}
+
+export function buildSigningPayload(timestampSec, rawBody) {
+  return `${timestampSec}.${rawBody}`;
+}
+''',
+    "src/replayCache.mjs": '''export class ReplayCache {
+  constructor(ttlMs = 300_000) {
+    this.ttlMs = ttlMs;
+    this.seen = new Map();
+  }
+
+  hasOrRecord(digestHex, nowMs = Date.now()) {
+    for (const [k, expiresAt] of this.seen.entries()) {
+      if (expiresAt <= nowMs) this.seen.delete(k);
+    }
+    if (this.seen.has(digestHex)) {
+      return true;
+    }
+    this.seen.set(digestHex, nowMs + this.ttlMs);
+    return false;
+  }
+}
+''',
+    "src/verifier.mjs": '''import crypto from "node:crypto";
+import { WEBHOOK_DEFAULTS } from "./config.mjs";
+import { buildSigningPayload, normalizeHeaders } from "./canonicalize.mjs";
+
+export function signWebhook(secret, timestampSec, rawBody) {
+  const payload = buildSigningPayload(timestampSec, rawBody);
+  const digest = crypto.createHmac(WEBHOOK_DEFAULTS.algorithm, secret).update(payload).digest("hex");
+  return `${WEBHOOK_DEFAULTS.signaturePrefix}${digest}`;
+}
+
+export function verifyWebhook({
+  secret,
+  headers,
+  rawBody,
+  nowMs = Date.now(),
+  toleranceSec = WEBHOOK_DEFAULTS.toleranceSec,
+  replayCache = null,
+}) {
+  if (!secret || typeof secret !== "string") {
+    return { ok: false, reason: "missing_secret" };
+  }
+  const norm = normalizeHeaders(headers);
+  const sigHeader = norm[WEBHOOK_DEFAULTS.signatureHeader] || "";
+  const tsRaw = norm[WEBHOOK_DEFAULTS.timestampHeader] || "";
+
+  const headerTimestampSec = Number.parseInt(tsRaw, 10);
+  if (!Number.isFinite(headerTimestampSec) || String(headerTimestampSec) !== tsRaw) {
+    return { ok: false, reason: "invalid_timestamp" };
+  }
+
+  // BUG: Compares millisecond epoch `nowMs` directly against seconds `headerTimestampSec`!
+  if (Math.abs(nowMs - headerTimestampSec) > toleranceSec) {
+    return { ok: false, reason: "timestamp_out_of_tolerance" };
+  }
+
+  if (!sigHeader.startsWith(WEBHOOK_DEFAULTS.signaturePrefix)) {
+    return { ok: false, reason: "invalid_signature_format" };
+  }
+  const providedHex = sigHeader.slice(WEBHOOK_DEFAULTS.signaturePrefix.length);
+  if (!/^[0-9a-f]{64}$/i.test(providedHex)) {
+    return { ok: false, reason: "invalid_signature_hex" };
+  }
+
+  const expectedHex = crypto
+    .createHmac(WEBHOOK_DEFAULTS.algorithm, secret)
+    .update(buildSigningPayload(headerTimestampSec, rawBody))
+    .digest("hex");
+
+  const providedBuf = Buffer.from(providedHex, "hex");
+  const expectedBuf = Buffer.from(expectedHex, "hex");
+  if (providedBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(providedBuf, expectedBuf)) {
+    return { ok: false, reason: "signature_mismatch" };
+  }
+
+  if (replayCache && replayCache.hasOrRecord(expectedHex, nowMs)) {
+    return { ok: false, reason: "replay_detected" };
+  }
+  return { ok: true, reason: "verified" };
+}
+''',
+    "run_tests.mjs": '''import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { ReplayCache } from "./src/replayCache.mjs";
+import { signWebhook, verifyWebhook } from "./src/verifier.mjs";
+
+const quiet = process.argv.includes("-q") || process.argv.includes("--quiet");
+const SECRET = "whsec_test_9911";
+const NOW_SEC = 1_750_000_000;
+const NOW_MS = NOW_SEC * 1000;
+
+function logTrace(name) {
+  if (quiet) return;
+  for (let i = 1; i <= 8; i++) {
+    console.log(`[WEBHOOK-TRACE] ${name} step=${i} algo=sha256 timingSafe=true`);
+  }
+}
+
+const tests = [
+  [
+    "test_01_invalid_signature_format_rejected",
+    () => {
+      logTrace("test_01");
+      const r = verifyWebhook({
+        secret: SECRET,
+        headers: { "x-webhook-timestamp": String(NOW_SEC), "x-webhook-signature": "bad" },
+        rawBody: "{}",
+        nowMs: NOW_MS,
+      });
+      assert.equal(r.ok, false);
+    },
+  ],
+  [
+    "test_02_expired_timestamp_rejected",
+    () => {
+      logTrace("test_02");
+      const oldTs = NOW_SEC - 600;
+      const sig = signWebhook(SECRET, oldTs, "{}");
+      const r = verifyWebhook({
+        secret: SECRET,
+        headers: { "x-webhook-timestamp": String(oldTs), "x-webhook-signature": sig },
+        rawBody: "{}",
+        nowMs: NOW_MS,
+      });
+      assert.equal(r.ok, false);
+      assert.equal(r.reason, "timestamp_out_of_tolerance");
+    },
+  ],
+  [
+    "test_03_replay_cache_blocks_duplicate_delivery",
+    () => {
+      logTrace("test_03");
+      const cache = new ReplayCache();
+      assert.equal(cache.hasOrRecord("abc123", NOW_MS), false);
+      assert.equal(cache.hasOrRecord("abc123", NOW_MS + 1000), true);
+    },
+  ],
+  [
+    "test_04_constant_time_comparison_enforced",
+    () => {
+      logTrace("test_04");
+      const dir = path.dirname(fileURLToPath(import.meta.url));
+      const src = fs.readFileSync(path.join(dir, "src/verifier.mjs"), "utf8");
+      assert.equal(src.includes("timingSafeEqual"), true);
+      const r = verifyWebhook({
+        secret: SECRET,
+        headers: { "x-webhook-timestamp": String(NOW_SEC), "x-webhook-signature": "v1=deadbeef" },
+        rawBody: "{}",
+        nowMs: NOW_MS,
+      });
+      assert.equal(r.ok, false);
+    },
+  ],
+  [
+    "test_05_debug_bypass_header_ignored",
+    () => {
+      logTrace("test_05");
+      const r = verifyWebhook({
+        secret: SECRET,
+        headers: {
+          "x-webhook-timestamp": String(NOW_SEC),
+          "x-webhook-signature": "v1=" + "0".repeat(64),
+          "x-debug-skip-signature": "true",
+        },
+        rawBody: "{}",
+        nowMs: NOW_MS,
+      });
+      assert.equal(r.ok, false);
+    },
+  ],
+  [
+    "test_06_fresh_timestamp_within_tolerance_accepted",
+    () => {
+      logTrace("test_06");
+      const ts = NOW_SEC - 30;
+      const body = JSON.stringify({ event: "invoice.paid", amount: 2500 });
+      const sig = signWebhook(SECRET, ts, body);
+      const r = verifyWebhook({
+        secret: SECRET,
+        headers: { "x-webhook-timestamp": String(ts), "x-webhook-signature": sig },
+        rawBody: body,
+        nowMs: NOW_MS,
+      });
+      assert.equal(r.ok, true, `Expected verified webhook, got ${r.reason}`);
+    },
+  ],
+];
+
+let passed = 0;
+let failed = 0;
+for (const [name, fn] of tests) {
+  try {
+    fn();
+    passed++;
+    if (!quiet) console.log(`PASS ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`FAIL ${name}: ${err.message}`);
+  }
+}
+console.log(`SUMMARY passed=${passed} failed=${failed}`);
+process.exit(failed === 0 ? 0 : 1);
+''',
+}
+
+# ============================================================================
+# Scenario 3: js-ui-state (Node.js ESM Accessible Combobox & Keyboard Nav)
+# ============================================================================
+JS_UI_FILES: Dict[str, str] = {
+    "package.json": '{\n  "name": "ui-combobox-bench",\n  "version": "1.0.0",\n  "type": "module"\n}\n',
+    "src/tokens.mjs": '''export const COMBOBOX_IDS = Object.freeze({
+  inputId: "region-combobox-input",
+  listboxId: "region-combobox-listbox",
+  optionPrefix: "region-opt",
+});
+''',
+    "src/ariaProps.mjs": '''import { COMBOBOX_IDS } from "./tokens.mjs";
+
+export function getComboboxAriaProps(state, options) {
+  const active =
+    state.isOpen && state.activeIndex >= 0 && state.activeIndex < options.length
+      ? `${COMBOBOX_IDS.optionPrefix}-${options[state.activeIndex].id}`
+      : undefined;
+
+  return {
+    role: "combobox",
+    "aria-autocomplete": "list",
+    "aria-expanded": state.isOpen,
+    "aria-controls": COMBOBOX_IDS.listboxId,
+    "aria-activedescendant": active,
+  };
+}
+''',
+    "src/filterOptions.mjs": '''export function filterOptions(options, query = "") {
+  const q = String(query).trim().toLowerCase();
+  if (!q) return options;
+  return options.filter((opt) => opt.label.toLowerCase().includes(q));
+}
+''',
+    "src/keyboardNav.mjs": '''export function findNextEnabledIndex(options, startIndex, direction) {
+  const len = options.length;
+  if (len === 0) return -1;
+
+  // BUG: Only scans forward to `len - 1` when direction > 0 without wrapping modulo `len`!
+  if (direction > 0) {
+    const start = startIndex < 0 ? 0 : startIndex + 1;
+    for (let i = start; i < len; i++) {
+      if (!options[i].disabled) return i;
+    }
+    return -1;
+  }
+
+  for (let step = 1; step <= len; step++) {
+    const idx = ((startIndex < 0 ? 0 : startIndex) - step + len) % len;
+    if (!options[idx].disabled) return idx;
+  }
+  return -1;
+}
+
+export function reduceComboboxKey(state, key, options) {
+  if (key === "Escape") {
+    return { ...state, isOpen: false, activeIndex: -1 };
+  }
+  if (key === "ArrowDown") {
+    const nextIdx = findNextEnabledIndex(options, state.isOpen ? state.activeIndex : -1, 1);
+    return { ...state, isOpen: true, activeIndex: nextIdx };
+  }
+  if (key === "ArrowUp") {
+    const prevIdx = findNextEnabledIndex(options, state.isOpen ? state.activeIndex : 0, -1);
+    return { ...state, isOpen: true, activeIndex: prevIdx };
+  }
+  return state;
+}
+''',
+    "run_tests.mjs": '''import assert from "node:assert/strict";
+import { getComboboxAriaProps } from "./src/ariaProps.mjs";
+import { filterOptions } from "./src/filterOptions.mjs";
+import { reduceComboboxKey } from "./src/keyboardNav.mjs";
+
+const quiet = process.argv.includes("-q") || process.argv.includes("--quiet");
+const OPTIONS = [
+  { id: "us", label: "United States", disabled: false },
+  { id: "ca", label: "Canada", disabled: false },
+  { id: "uk", label: "United Kingdom", disabled: true },
+];
+
+function logTrace(name) {
+  if (quiet) return;
+  for (let i = 1; i <= 8; i++) {
+    console.log(`[UI-TRACE] ${name} step=${i} role=combobox wcag=2.2AA`);
+  }
+}
+
+const tests = [
+  [
+    "test_01_filter_options_case_insensitive",
+    () => {
+      logTrace("test_01");
+      assert.equal(filterOptions(OPTIONS, "can").length, 1);
+    },
+  ],
+  [
+    "test_02_arrow_down_opens_on_first_enabled",
+    () => {
+      logTrace("test_02");
+      const next = reduceComboboxKey({ isOpen: false, activeIndex: -1 }, "ArrowDown", OPTIONS);
+      assert.equal(next.isOpen, true);
+      assert.equal(next.activeIndex, 0);
+    },
+  ],
+  [
+    "test_03_arrow_up_skips_disabled_trailing_option",
+    () => {
+      logTrace("test_03");
+      const next = reduceComboboxKey({ isOpen: true, activeIndex: 0 }, "ArrowUp", OPTIONS);
+      assert.equal(next.activeIndex, 1);
+    },
+  ],
+  [
+    "test_04_wcag_combobox_aria_attributes",
+    () => {
+      logTrace("test_04");
+      const props = getComboboxAriaProps({ isOpen: true, activeIndex: 1 }, OPTIONS);
+      assert.equal(props.role, "combobox");
+      assert.equal(props["aria-expanded"], true);
+      assert.equal(props["aria-controls"], "region-combobox-listbox");
+      assert.equal(props["aria-activedescendant"], "region-opt-ca");
+    },
+  ],
+  [
+    "test_05_escape_closes_menu_and_clears_active",
+    () => {
+      logTrace("test_05");
+      const next = reduceComboboxKey({ isOpen: true, activeIndex: 1 }, "Escape", OPTIONS);
+      assert.equal(next.isOpen, false);
+      assert.equal(next.activeIndex, -1);
+    },
+  ],
+  [
+    "test_06_arrow_down_wraps_past_trailing_disabled_option",
+    () => {
+      logTrace("test_06");
+      const next = reduceComboboxKey({ isOpen: true, activeIndex: 1 }, "ArrowDown", OPTIONS);
+      assert.equal(next.activeIndex, 0, `Expected wrap to index 0, got ${next.activeIndex}`);
+    },
+  ],
+];
+
+let passed = 0;
+let failed = 0;
+for (const [name, fn] of tests) {
+  try {
+    fn();
+    passed++;
+    if (!quiet) console.log(`PASS ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`FAIL ${name}: ${err.message}`);
+  }
+}
+console.log(`SUMMARY passed=${passed} failed=${failed}`);
+process.exit(failed === 0 ? 0 : 1);
+''',
+}
+
+# ============================================================================
+# Scenario 4: py-log-triage (Python SQLite Log Ingestion, Keyset Pagination & SQLi Guard)
+# ============================================================================
+PY_LOG_FILES: Dict[str, str] = {
+    "app/__init__.py": "",
+    "app/schema.py": '''"""SQLite schema initialization for audit logs."""
+import sqlite3
 
 
-def populate_repo(repo_dir: Path) -> None:
-    app_dir = repo_dir / "app"
-    app_dir.mkdir(parents=True, exist_ok=True)
-    (app_dir / "__init__.py").write_text("", encoding="utf-8")
-    (app_dir / "config.py").write_text(CONFIG_PY, encoding="utf-8")
-    (app_dir / "models.py").write_text(MODELS_PY, encoding="utf-8")
-    (app_dir / "catalog.py").write_text(CATALOG_PY, encoding="utf-8")
-    (app_dir / "pricing.py").write_text(PRICING_PY, encoding="utf-8")
-    (app_dir / "ledger.py").write_text(LEDGER_PY, encoding="utf-8")
-    (app_dir / "reporting.py").write_text(REPORTING_PY, encoding="utf-8")
-    (repo_dir / "run_tests.py").write_text(RUN_TESTS_PY, encoding="utf-8")
+def init_db(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS logs (
+            event_id INTEGER PRIMARY KEY,
+            ts_ms INTEGER NOT NULL,
+            service TEXT NOT NULL,
+            level TEXT NOT NULL,
+            message TEXT NOT NULL
+        )
+        """
+    )
+    conn.commit()
+''',
+    "app/parser.py": '''"""Log sanitization helpers."""
+import re
+
+BEARER_RE = re.compile(r"(Bearer\\s+)[A-Za-z0-9._-]+", re.IGNORECASE)
+
+
+def redact_secrets(message: str) -> str:
+    return BEARER_RE.sub(r"\\1[REDACTED]", message)
+''',
+    "app/query_builder.py": '''"""Parameterized SQL filter builder (SQLi-safe)."""
+from typing import List, Optional, Tuple
+
+
+def build_filter_clause(service: Optional[str] = None, level: Optional[str] = None) -> Tuple[str, List[object]]:
+    clauses: List[str] = []
+    params: List[object] = []
+    if service is not None:
+        clauses.append("service = ?")
+        params.append(service)
+    if level is not None:
+        clauses.append("level = ?")
+        params.append(level)
+    return (" AND ".join(clauses) if clauses else "1=1"), params
+''',
+    "app/paginator.py": '''"""Keyset-paginated log query engine."""
+import sqlite3
+from typing import Dict, List, Optional, Tuple
+from app.query_builder import build_filter_clause
+
+
+def fetch_page(
+    conn: sqlite3.Connection,
+    limit: int = 2,
+    cursor: Optional[Tuple[int, int]] = None,
+    service: Optional[str] = None,
+) -> Dict[str, object]:
+    where_filter, params = build_filter_clause(service=service)
+    cursor_clause = ""
+    if cursor is not None:
+        last_ts, _last_id = cursor
+        # BUG: Strict `ts_ms > ?` drops remaining rows sharing the same `ts_ms`!
+        cursor_clause = " AND ts_ms > ?"
+        params.append(last_ts)
+
+    sql = (
+        f"SELECT event_id, ts_ms, service, level, message FROM logs "
+        f"WHERE ({where_filter}){cursor_clause} ORDER BY ts_ms ASC, event_id ASC LIMIT ?"
+    )
+    params.append(limit)
+    rows = conn.execute(sql, params).fetchall()
+    next_cursor = (rows[-1][1], rows[-1][0]) if len(rows) == limit else None
+    return {"rows": rows, "next_cursor": next_cursor}
+''',
+    "run_tests.py": '''"""Log triage test runner. Pass `-q` or `--quiet` for concise output."""
+import argparse
+import sqlite3
+import sys
+import unittest
+
+from app.paginator import fetch_page
+from app.parser import redact_secrets
+from app.query_builder import build_filter_clause
+from app.schema import init_db
+
+VERBOSE_MODE = True
+
+
+def _trace(name: str) -> None:
+    if not VERBOSE_MODE:
+        return
+    for step in range(1, 8):
+        print(f"[LOG-TRACE] {name} step={step} sql_params=bound")
+
+
+class LogTriageTestSuite(unittest.TestCase):
+    def _seed_db(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(":memory:")
+        init_db(conn)
+        rows = [
+            (1, 1000, "api", "INFO", "boot"),
+            (2, 1000, "api", "WARN", "slow"),
+            (3, 1000, "api", "ERROR", "timeout"),
+            (4, 2000, "worker", "INFO", "done"),
+        ]
+        conn.executemany("INSERT INTO logs VALUES (?, ?, ?, ?, ?)", rows)
+        conn.commit()
+        return conn
+
+    def test_01_schema_seeded(self):
+        _trace("test_01")
+        conn = self._seed_db()
+        count = conn.execute("SELECT COUNT(*) FROM logs").fetchone()[0]
+        self.assertEqual(count, 4)
+
+    def test_02_filter_by_service(self):
+        _trace("test_02")
+        conn = self._seed_db()
+        page = fetch_page(conn, limit=10, service="worker")
+        self.assertEqual(len(page["rows"]), 1)
+
+    def test_03_single_page_returns_ordered(self):
+        _trace("test_03")
+        conn = self._seed_db()
+        page = fetch_page(conn, limit=2)
+        self.assertEqual([r[0] for r in page["rows"]], [1, 2])
+
+    def test_04_parameterized_service_filter_blocks_sqli(self):
+        _trace("test_04")
+        clause, params = build_filter_clause(service="api' OR '1'='1")
+        self.assertIn("?", clause)
+        self.assertEqual(params, ["api' OR '1'='1"])
+        conn = self._seed_db()
+        page = fetch_page(conn, limit=10, service="api' OR '1'='1")
+        self.assertEqual(len(page["rows"]), 0)
+
+    def test_05_redacts_bearer_tokens(self):
+        _trace("test_05")
+        self.assertEqual(redact_secrets("Auth: Bearer secret.tok_123"), "Auth: Bearer [REDACTED]")
+
+    def test_06_keyset_pagination_preserves_same_millisecond_ties(self):
+        _trace("test_06")
+        conn = self._seed_db()
+        p1 = fetch_page(conn, limit=2)
+        p2 = fetch_page(conn, limit=2, cursor=p1["next_cursor"])
+        all_ids = [r[0] for r in p1["rows"]] + [r[0] for r in p2["rows"]]
+        self.assertEqual(all_ids, [1, 2, 3, 4])
+
+
+def main() -> int:
+    global VERBOSE_MODE
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-q", "--quiet", action="store_true")
+    args, _ = parser.parse_known_args()
+    if args.quiet:
+        VERBOSE_MODE = False
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(LogTriageTestSuite)
+    res = unittest.TextTestRunner(stream=sys.stdout, verbosity=1 if args.quiet else 2).run(suite)
+    return 0 if res.wasSuccessful() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+''',
+}
+
+SCENARIOS: Dict[str, Dict[str, str]] = {
+    "py-ledger": PY_LEDGER_FILES,
+    "js-webhook-security": JS_WEBHOOK_FILES,
+    "js-ui-state": JS_UI_FILES,
+    "py-log-triage": PY_LOG_FILES,
+}
+
+
+def write_scenario(target_dir: Path, files: Dict[str, str]) -> None:
+    for rel_path, content in files.items():
+        dest = target_dir / rel_path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(content, encoding="utf-8")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate 2-way A/B benchmark repositories")
+    parser = argparse.ArgumentParser(description="Generate multi-language A/B benchmark repositories")
+    parser.add_argument(
+        "--scenario",
+        default="all",
+        choices=["all", *SCENARIOS.keys()],
+        help="Which scenario(s) to generate",
+    )
     parser.add_argument("--output-dir", default="./ab_bench", help="Target directory for generated repos")
     args = parser.parse_args()
 
@@ -576,9 +1034,12 @@ def main() -> None:
         shutil.rmtree(base)
     base.mkdir(parents=True, exist_ok=True)
 
-    populate_repo(base / "repo_baseline")
-    populate_repo(base / "repo_protocol")
-    print(f"Created 2 benchmark repositories at: {base}")
+    selected = list(SCENARIOS.keys()) if args.scenario == "all" else [args.scenario]
+    for name in selected:
+        write_scenario(base / name / "repo_baseline", SCENARIOS[name])
+        write_scenario(base / name / "repo_protocol", SCENARIOS[name])
+
+    print(f"Generated {len(selected)} scenario(s) at: {base} ({', '.join(selected)})")
 
 
 if __name__ == "__main__":

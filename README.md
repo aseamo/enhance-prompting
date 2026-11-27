@@ -1,5 +1,7 @@
 # `enhance-prompting`
 
+[![Verify Protocol & Benchmarks](https://github.com/aseamo/enhance-prompting/actions/workflows/verify.yml/badge.svg)](https://github.com/aseamo/enhance-prompting/actions/workflows/verify.yml)
+
 **Token-efficient, high-signal execution protocol for AI coding agents.**
 
 ```text
@@ -34,7 +36,7 @@ Tested across two isolated sessions solving the exact same multi-file Python che
 | **Peak Context Tax (Turn 2)** | `74,375` | **`41,056`** | **-44.8% smaller context** |
 | **Permanent Regression Test Added** | No (`11/11`) | **Yes (`12/12`)** | **Higher coverage** |
 
-See [benchmark/README.md](benchmark/README.md) for the exact fixture, prompt, and verification instructions.
+See [benchmark/README.md](benchmark/README.md) for the **4-domain Python + Node.js benchmark suite** (`py-ledger`, `js-webhook-security`, `js-ui-state`, `py-log-triage`), [evals/README.md](evals/README.md) for the **12 multi-language routing & pushback eval cases**, and [docs/comparison.md](docs/comparison.md) for how this compares to SDLC skill packs.
 
 ---
 
@@ -195,9 +197,11 @@ Read all **6 downsides, failure modes, and mitigations** in [docs/tradeoffs-and-
 | [`plugin.json`](plugin.json), [`rules/`](rules/AGENTS.md) | Native Antigravity & Copilot CLI plugin manifest and bundled rule |
 | [`skills/`](skills/lean-loop-execution/SKILL.md) | 2 progressive `SKILL.md` workflows |
 | [`references/`](references/cli-quiet-flags.md) | CLI quiet-flag matrix and model routing decision table |
-| [`scripts/`](scripts/install.ps1) | Cross-platform PowerShell (`install.ps1`) and Bash (`install.sh`) installers |
-| [`benchmark/`](benchmark/README.md) | Reproducible 2-way checkout/ledger A/B fixture generator (`generate_fixture.py`) |
-| [`docs/`](docs/getting-started.md) | Setup guides, adoption paths, token architecture, and limitations |
+| [`scripts/`](scripts/install.ps1) | PowerShell/Bash installers (`install.ps1`, `install.sh`) and CI validator (`validate_repo.py`) |
+| [`benchmark/`](benchmark/README.md) | 4-domain Python + Node.js benchmark generator (`generate_fixture.py`) and grader (`grade_submission.py`) |
+| [`evals/`](evals/README.md) | 12 multi-language behavioral, routing, and pushback eval cases (`protocol-evals.json`) |
+| [`.github/workflows/`](.github/workflows/verify.yml) | Cross-OS GitHub Actions CI enforcing `<400`-token budget, skill lint, links, and benchmarks |
+| [`docs/`](docs/getting-started.md) | Setup guides, adoption paths, ecosystem comparison, token architecture, and limitations |
 
 ---
 
