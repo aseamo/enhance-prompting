@@ -159,6 +159,19 @@ Read the full mathematical breakdown and architecture diagrams in [docs/token-me
 
 ---
 
+## Why Isn't This the Default Everywhere?
+
+Writing an `AGENTS.md` is trivial. Few projects end up here for four reasons:
+
+1. **Vendors can't force opinionated defaults on everyone.** Hiding full code blocks in chat or pushing back on quick hacks would frustrate beginners, copy-paste users, and people prototyping throwaway apps. These are trade-offs an individual or team can opt into; a mass-market product can't impose them.
+2. **Flat subscriptions hide where tokens go.** Most developers never see per-step telemetry, so a single 43K-token reasoning spiral or a verbose test log re-sent 20 times just looks like "the quota ran out." The waste only shows up if you inspect raw transcripts.
+3. **The instinct is to add rules, not remove them.** Most `.cursorrules` / `CLAUDE.md` files grow into 500–1,000-line monoliths that raise per-turn cost and dilute instructions. Staying under 400 tokens means understanding the stateless loop cost first.
+4. **Few rule repos measure anything.** Most are written once and never compared against an unguided baseline on raw token logs, so their failure modes (like the line-range import miss this project found and fixed in v2) go unnoticed.
+
+**No moat, on purpose.** The whole mechanism can be read and copied in minutes, and agent harnesses will likely absorb more of it natively (AST-aware range reads, automatic quiet flags) over time. The value is a measured, low-overhead discipline you can use today while defaults catch up.
+
+---
+
 ## Honest Trade-Offs & Limitations
 
 | Trade-Off | Built-In Mitigation |
